@@ -1,11 +1,30 @@
 <!DOCTYPE html>
 <html lang="bn">
-<head>
-  <script>
-  const correctPassword = "123"; // আপনার পাসওয়ার্ড এখানে লিখুন
-  if (prompt("অ্যাপে প্রবেশের জন্য পাসওয়ার্ড দিন:") !== correctPassword) {
-    document.body.innerHTML = "<h1>প্রবেশাধিকার সংরক্ষিত!</h1>";
+<head><script>
+  if (!localStorage.getItem('userName')) {
+    let userName = prompt("আপনার নাম লিখুন (যা স্বাক্ষরে থাকবে):");
+    let userPass = prompt("লগইন পাসওয়ার্ড সেট করুন:");
+    if (userName && userPass) {
+      localStorage.setItem('userName', userName);
+      localStorage.setItem('userPassword', userPass);
+      alert("তথ্য সংরক্ষিত হয়েছে।");
+    }
   }
+
+  let enteredPass = prompt("প্রবেশের জন্য পাসওয়ার্ড দিন:");
+  if (enteredPass !== localStorage.getItem('userPassword')) {
+    alert("ভুল পাসওয়ার্ড!");
+    document.body.innerHTML = "<h1>অ্যাক্সেস সংরক্ষিত।</h1>";
+  } else {
+    window.onload = function() {
+      let sigElement = document.getElementById('signature-name');
+      if (sigElement) {
+        sigElement.innerText = localStorage.getItem('userName');
+      }
+    };
+  }
+</script>
+  
 </script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -875,7 +894,7 @@
                 <!-- Signatures -->
                 <div class="flex justify-between items-end pt-8 px-2 text-xs sm:text-sm font-semibold text-gray-800">
                     <div class="text-center">
-                        <div class="border-t border-gray-800 w-36 sm:w-44 pt-1.5">হিসাব প্রস্তুতকারীর স্বাক্ষর</div>
+                        <div class="border-t border-gray-800 w-36 sm:w-44 pt-1.5">id=Signature-nameহিসাব প্রস্তুতকারীর স্বাক্ষর</div>
                     </div>
                     <div class="text-center">
                         <div class="border-t border-gray-800 w-36 sm:w-44 pt-1.5">অনুমোদনকারীর স্বাক্ষর</div>
