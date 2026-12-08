@@ -1,0 +1,997 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <script>
+  const correctPassword = "123"; // আপনার পাসওয়ার্ড এখানে লিখুন
+  if (prompt("অ্যাপে প্রবেশের জন্য পাসওয়ার্ড দিন:") !== correctPassword) {
+    document.body.innerHTML = "<h1>প্রবেশাধিকার সংরক্ষিত!</h1>";
+  }
+</script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>কেমি কেয়ার বিডি - দৈনিক খরচ ও ক্যাশ হিসাব</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Hind Siliguri & Noto Sans Bengali for crisp Bengali typography & PDF rendering -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Noto+Sans+Bengali:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Font Awesome for crisp icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- html2pdf.js for direct mobile-friendly PDF generation -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Noto Sans Bengali"', '"Hind Siliguri"', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#ecfdf5',
+                            100: '#d1fae5',
+                            600: '#059669',
+                            700: '#047857',
+                            800: '#065f46',
+                            900: '#064e3b',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            font-family: 'Noto Sans Bengali', 'Hind Siliguri', sans-serif;
+            background-color: #f3f4f6;
+            color: #1f2937;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 3px;
+        }
+
+        /* Print Media Styles for Desktop/Native Printing */
+        @media print {
+            body * {
+                visibility: hidden;
+            }
+            #printableVoucherArea, #printableVoucherArea * {
+                visibility: visible;
+            }
+            #printableVoucherArea {
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 100% !important;
+                margin: 0 !important;
+                padding: 10mm !important;
+                background: #ffffff !important;
+                color: #000000 !important;
+                box-shadow: none !important;
+            }
+            @page {
+                size: A4 portrait;
+                margin: 10mm;
+            }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Toast Notification Banner -->
+    <div id="toast" class="no-print fixed top-4 left-1/2 transform -translate-x-1/2 z-50 hidden transition-all duration-300 w-[90%] max-w-md">
+        <div id="toastContent" class="px-5 py-3 rounded-xl shadow-xl font-medium text-white flex items-center justify-center gap-2 text-sm sm:text-base">
+            <i id="toastIcon" class="fas fa-check-circle"></i>
+            <span id="toastMessage">সেভ হয়েছে!</span>
+        </div>
+    </div>
+
+    <!-- Custom Confirmation Modal -->
+    <div id="confirmModal" class="no-print fixed inset-0 bg-black/50 z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl transform transition-all">
+            <div class="flex items-center gap-3 text-amber-600 mb-3">
+                <i class="fas fa-exclamation-triangle text-2xl"></i>
+                <h3 id="confirmTitle" class="text-lg font-bold text-gray-800">নিশ্চিত করুন</h3>
+            </div>
+            <p id="confirmMessage" class="text-gray-600 text-sm mb-6">আপনি কি নিশ্চিত?</p>
+            <div class="flex justify-end gap-3">
+                <button id="confirmCancelBtn" class="px-4 py-2 rounded-xl bg-gray-100 text-gray-700 font-medium hover:bg-gray-200 transition">বাতিল</button>
+                <button id="confirmOkBtn" class="px-4 py-2 rounded-xl bg-red-600 text-white font-medium hover:bg-red-700 transition">হ্যাঁ, নিশ্চিত</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Print / PDF Preview Modal -->
+    <div id="voucherPreviewModal" class="fixed inset-0 bg-black/70 z-50 hidden flex-col items-center justify-start overflow-y-auto p-2 sm:p-6">
+        <!-- Modal Top Controls -->
+        <div class="w-full max-w-3xl bg-slate-900 text-white p-3.5 sm:p-4 rounded-t-2xl flex flex-wrap items-center justify-between gap-2 sticky top-0 z-10 shadow-lg">
+            <div class="flex items-center gap-2">
+                <i class="fas fa-file-invoice text-emerald-400 text-lg"></i>
+                <span class="font-bold text-sm sm:text-base">ভাউচার প্রিভিউ (প্রিন্ট ও PDF)</span>
+            </div>
+            <div class="flex items-center gap-2">
+                <button onclick="downloadVoucherPDF()" id="btnDownloadPdf" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-bold rounded-xl flex items-center gap-1.5 shadow transition">
+                    <i class="fas fa-file-pdf"></i> PDF ডাউনলোড
+                </button>
+                <button onclick="triggerNativePrint()" class="px-3.5 py-2 bg-blue-600 hover:bg-blue-500 text-white text-xs sm:text-sm font-bold rounded-xl flex items-center gap-1.5 shadow transition">
+                    <i class="fas fa-print"></i> প্রিন্ট
+                </button>
+                <button onclick="closeVoucherModal()" class="px-3 py-2 bg-slate-700 hover:bg-slate-600 text-white text-xs sm:text-sm font-bold rounded-xl transition">
+                    <i class="fas fa-times"></i> বন্ধ
+                </button>
+            </div>
+        </div>
+
+        <!-- A4 Printable Sheet Container -->
+        <div class="w-full max-w-3xl bg-white p-5 sm:p-10 rounded-b-2xl shadow-2xl mb-8">
+            <div id="printableVoucherArea" class="bg-white text-black">
+                <!-- Voucher Header -->
+                <div class="border-b-2 border-gray-800 pb-4 mb-5 flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+                    <div>
+                        <h1 class="text-2xl sm:text-3xl font-bold text-gray-900">কেমি কেয়ার বিডি</h1>
+                        <p class="text-sm font-semibold text-gray-700">Chemi Care BD — দৈনিক ক্যাশ ও খরচ ভাউচার</p>
+                    </div>
+                    <div class="text-left sm:text-right">
+                        <p class="text-sm font-bold text-gray-900">তারিখ: <span id="voucherDateDisplay"></span></p>
+                        <p class="text-xs text-gray-600">প্রিন্ট সময়: <span id="voucherPrintTime"></span></p>
+                    </div>
+                </div>
+
+                <!-- Table 1: Cash Inflow Sources (খাত অনুযায়ী ক্যাশ জমা) -->
+                <div class="mb-6">
+                    <h3 class="text-sm font-bold bg-gray-100 border border-gray-400 border-b-0 px-3 py-1.5 text-gray-900">
+                        ১. ক্যাশ জমার বিবরণ (খাত অনুযায়ী)
+                    </h3>
+                    <table class="w-full border-collapse border border-gray-400 text-sm">
+                        <thead>
+                            <tr class="bg-gray-50">
+                                <th class="border border-gray-400 px-3 py-1.5 text-center w-12">ক্রম</th>
+                                <th class="border border-gray-400 px-3 py-1.5 text-left">খাতের নাম (Source)</th>
+                                <th class="border border-gray-400 px-3 py-1.5 text-right w-36">টাকা (BDT)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="voucherCashBody">
+                            <!-- Injected dynamically -->
+                        </tbody>
+                        <tfoot>
+                            <tr class="bg-gray-100 font-bold">
+                                <td colspan="2" class="border border-gray-400 px-3 py-2 text-right">মোট ক্যাশ (Total Cash):</td>
+                                <td class="border border-gray-400 px-3 py-2 text-right" id="voucherTotalCash">0</td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+
+                <!-- Table 2: Daily Expenses (দৈনিক খরচের বিবরণ) -->
+                <div class="mb-6">
+                    <h3 class="text-sm font-bold bg-gray-100 border border-gray-400 border-b-0 px-3 py-1.5 text-gray-900">
+                        ২. দৈনিক খরচের বিবরণ
+                    </h3>
+                    <table class="w-full border-collapse border border-gray-400 text-sm">
+                        <thead>
+                            <tr class="bg-gray-50">
+                                <th class="border border-gray-400 px-3 py-1.5 text-center w-12">ক্রম</th>
+                                <th class="border border-gray-400 px-3 py-1.5 text-left">খরচের বিবরণ (Description)</th>
+                                <th class="border border-gray-400 px-3 py-1.5 text-right w-36">টাকা (BDT)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="voucherExpenseBody">
+                            <!-- Injected dynamically -->
+                        </tbody>
+                        <tfoot>
+                            <tr class="bg-gray-100 font-bold">
+                                <td colspan="2" class="border border-gray-400 px-3 py-2 text-right">মোট খরচ (Total Expense):</td>
+                                <td class="border border-gray-400 px-3 py-2 text-right" id="voucherTotalExpense">0</td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+
+                <!-- Final Balance Summary Box -->
+                <div class="border-2 border-gray-800 rounded-lg p-3.5 bg-gray-50 mb-12">
+                    <div class="flex justify-between items-center text-sm mb-1">
+                        <span class="font-semibold">সর্বমোট ক্যাশ (পূর্বের ক্যাশ + আজকের জমা):</span>
+                        <span class="font-bold" id="voucherSummaryCash">৳ 0</span>
+                    </div>
+                    <div class="flex justify-between items-center text-sm mb-2 pb-2 border-b border-gray-300">
+                        <span class="font-semibold">সর্বমোট দৈনিক খরচ:</span>
+                        <span class="font-bold" id="voucherSummaryExp">৳ 0</span>
+                    </div>
+                    <div class="flex justify-between items-center text-base sm:text-lg font-extrabold">
+                        <span id="voucherRemainingLabel">অবশিষ্ট ক্যাশ (হাতে জমা):</span>
+                        <span id="voucherSummaryRemaining">৳ 0</span>
+                    </div>
+                </div>
+
+                <!-- Signatures -->
+                <div class="flex justify-between items-end pt-8 px-2 text-xs sm:text-sm font-semibold text-gray-800">
+                    <div class="text-center">
+                        <div class="border-t border-gray-800 w-36 sm:w-44 pt-1.5">হিসাব প্রস্তুতকারীর স্বাক্ষর</div>
+                    </div>
+                    <div class="text-center">
+                        <div class="border-t border-gray-800 w-36 sm:w-44 pt-1.5">অনুমোদনকারীর স্বাক্ষর</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main App Container -->
+    <div class="max-w-3xl w-full mx-auto bg-white sm:my-6 sm:rounded-2xl shadow-md overflow-hidden flex-1 flex flex-col">
+        
+        <!-- Header & Branding -->
+        <header class="bg-gradient-to-r from-brand-800 to-brand-700 text-white p-5 sm:p-6">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                <div class="flex items-center gap-3">
+                    <div class="w-11 h-11 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
+                        <i class="fas fa-flask text-2xl text-brand-100"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-2xl sm:text-3xl font-bold tracking-wide">কেমি কেয়ার বিডি</h1>
+                        <p class="text-brand-100 text-xs sm:text-sm font-medium">Chemi Care BD — দৈনিক ক্যাশ ও খরচ হিসাব</p>
+                    </div>
+                </div>
+
+                <!-- Date Picker -->
+                <div class="flex flex-col sm:items-end gap-1">
+                    <label for="entryDate" class="text-xs text-brand-100">হিসাবের তারিখ:</label>
+                    <div class="flex items-center gap-1.5 bg-white/15 p-1.5 rounded-xl border border-white/25">
+                        <button onclick="changeDateBy(-1)" title="আগের দিন" class="w-8 h-8 rounded-lg hover:bg-white/20 flex items-center justify-center transition">
+                            <i class="fas fa-chevron-left text-sm"></i>
+                        </button>
+                        <input type="date" id="entryDate" class="bg-transparent text-white font-semibold text-sm sm:text-base focus:outline-none cursor-pointer [color-scheme:dark]">
+                        <button onclick="changeDateBy(1)" title="পরের দিন" class="w-8 h-8 rounded-lg hover:bg-white/20 flex items-center justify-center transition">
+                            <i class="fas fa-chevron-right text-sm"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Navigation Tabs -->
+            <div class="flex gap-2 mt-5 pt-4 border-t border-white/15 overflow-x-auto">
+                <button onclick="switchTab('daily')" id="tabDaily" class="tab-btn active px-4 py-2 rounded-xl text-sm font-semibold bg-white text-brand-800 shadow-sm flex items-center gap-2 whitespace-nowrap transition">
+                    <i class="fas fa-edit"></i> দৈনিক হিসাব
+                </button>
+                <button onclick="switchTab('monthly')" id="tabMonthly" class="tab-btn px-4 py-2 rounded-xl text-sm font-semibold bg-white/10 text-white hover:bg-white/20 flex items-center gap-2 whitespace-nowrap transition">
+                    <i class="fas fa-chart-pie"></i> মাসিক রিপোর্ট ও ইতিহাস
+                </button>
+                <button onclick="switchTab('backup')" id="tabBackup" class="tab-btn px-4 py-2 rounded-xl text-sm font-semibold bg-white/10 text-white hover:bg-white/20 flex items-center gap-2 whitespace-nowrap transition">
+                    <i class="fas fa-database"></i> ব্যাকআপ
+                </button>
+            </div>
+        </header>
+
+        <!-- TAB 1: DAILY ENTRY & LEDGER -->
+        <main id="viewDaily" class="p-4 sm:p-6 flex-1 space-y-6">
+            
+            <!-- Status Indicator Banner -->
+            <div id="saveStatusBar" class="flex flex-wrap items-center justify-between gap-2 bg-amber-50 border border-amber-200 text-amber-800 px-4 py-2.5 rounded-xl text-xs sm:text-sm">
+                <div class="flex items-center gap-2">
+                    <i id="saveStatusIcon" class="fas fa-clock text-amber-600"></i>
+                    <span id="saveStatusText">নতুন তারিখের হিসাব</span>
+                </div>
+                <button onclick="syncPreviousDayCash()" class="text-xs font-bold underline hover:text-amber-950">
+                    পূর্বের অবশিষ্ট আনুন
+                </button>
+            </div>
+
+            <!-- SECTION 1: MULTI-SOURCE CASH INFLOW (বিভিন্ন খাত থেকে ক্যাশ জমা) -->
+            <section class="bg-emerald-50/60 border border-emerald-200 rounded-2xl p-4 sm:p-5 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h2 class="text-base sm:text-lg font-bold text-emerald-950 flex items-center gap-2">
+                        <i class="fas fa-hand-holding-usd text-brand-600"></i> ১. ক্যাশ জমার হিসাব (খাত অনুযায়ী)
+                    </h2>
+                    <div class="bg-brand-700 text-white px-3.5 py-1.5 rounded-xl text-sm font-bold shadow-sm">
+                        মোট ক্যাশ: <span id="topTotalCash">৳ 0</span>
+                    </div>
+                </div>
+
+                <!-- Previous Day Carry-Forward Cash -->
+                <div class="bg-white p-3.5 rounded-xl border border-emerald-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                        <label for="prevCash" class="block text-sm font-bold text-slate-700">পূর্বের ক্যাশ (আগের দিনের অবশিষ্ট)</label>
+                        <p class="text-xs text-slate-500">ঘাটতি বা মাইনাস থাকলে মাইনাস (-) চিহ্নসহ লিখুন</p>
+                    </div>
+                    <div class="flex items-center bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 w-full sm:w-48">
+                        <span class="text-slate-500 font-bold mr-2">৳</span>
+                        <input type="number" step="any" id="prevCash" placeholder="0" 
+                            class="w-full bg-transparent text-lg font-bold text-slate-800 focus:outline-none text-right"
+                            oninput="handlePrevCashInput()">
+                    </div>
+                </div>
+
+                <!-- Add Cash Source Form -->
+                <div class="bg-white p-3.5 sm:p-4 rounded-xl border border-emerald-200 shadow-sm space-y-3">
+                    <div class="flex items-center justify-between">
+                        <span id="cashFormHeading" class="text-xs sm:text-sm font-bold text-brand-800">
+                            <i class="fas fa-plus-circle"></i> নতুন খাত থেকে ক্যাশ যোগ করুন
+                        </span>
+                    </div>
+
+                    <!-- Quick Source Chips for Mobile Convenience -->
+                    <div class="flex flex-wrap gap-1.5">
+                        <button type="button" onclick="quickFillCashSource('নগদ বিক্রি (Cash Sale)')" class="text-xs bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 px-2.5 py-1 rounded-lg font-medium transition">+ নগদ বিক্রি</button>
+                        <button type="button" onclick="quickFillCashSource('বাকি আদায় (Due Collection)')" class="text-xs bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 px-2.5 py-1 rounded-lg font-medium transition">+ বাকি আদায়</button>
+                        <button type="button" onclick="quickFillCashSource('অফিস / ব্যাংক ক্যাশ')" class="text-xs bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 px-2.5 py-1 rounded-lg font-medium transition">+ অফিস / ব্যাংক</button>
+                        <button type="button" onclick="quickFillCashSource('মালিক / লোন জমা')" class="text-xs bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 px-2.5 py-1 rounded-lg font-medium transition">+ মালিক জমা</button>
+                    </div>
+
+                    <form id="cashSourceForm" onsubmit="saveCashSourceItem(event)" class="flex flex-col sm:flex-row gap-2.5">
+                        <input type="hidden" id="editCashIndex" value="-1">
+                        <div class="flex-1">
+                            <input type="text" id="cashSourceName" list="cashSourceSuggestions" required 
+                                placeholder="খাতের নাম লিখুন (যেমন: খাইরুল ভাই, বিক্রি, পার্টি নাম...)" 
+                                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-100 text-sm sm:text-base">
+                            <datalist id="cashSourceSuggestions">
+                                <option value="নগদ বিক্রি (Cash Sale)">
+                                <option value="বাকি আদায় (Due Collection)">
+                                <option value="খাইরুল ভাই">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>কেমি কেয়ার বিডি - দৈনিক খরচ ও ক্যাশ হিসাব</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Hind Siliguri & Noto Sans Bengali for crisp Bengali typography & PDF rendering -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Noto+Sans+Bengali:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Font Awesome for crisp icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- html2pdf.js for direct mobile-friendly PDF generation -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Noto Sans Bengali"', '"Hind Siliguri"', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#ecfdf5',
+                            100: '#d1fae5',
+                            600: '#059669',
+                            700: '#047857',
+                            800: '#065f46',
+                            900: '#064e3b',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            font-family: 'Noto Sans Bengali', 'Hind Siliguri', sans-serif;
+            background-color: #f3f4f6;
+            color: #1f2937;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 3px;
+        }
+
+        /* Print Media Styles for Desktop/Native Printing */
+        @media print {
+            body * {
+                visibility: hidden;
+            }
+            #printableVoucherArea, #printableVoucherArea * {
+                visibility: visible;
+            }
+            #printableVoucherArea {
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 100% !important;
+                margin: 0 !important;
+                padding: 10mm !important;
+                background: #ffffff !important;
+                color: #000000 !important;
+                box-shadow: none !important;
+            }
+            @page {
+                size: A4 portrait;
+                margin: 10mm;
+            }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Toast Notification Banner -->
+    <div id="toast" class="no-print fixed top-4 left-1/2 transform -translate-x-1/2 z-50 hidden transition-all duration-300 w-[90%] max-w-md">
+        <div id="toastContent" class="px-5 py-3 rounded-xl shadow-xl font-medium text-white flex items-center justify-center gap-2 text-sm sm:text-base">
+            <i id="toastIcon" class="fas fa-check-circle"></i>
+            <span id="toastMessage">সেভ হয়েছে!</span>
+        </div>
+    </div>
+
+    <!-- Custom Confirmation Modal -->
+    <div id="confirmModal" class="no-print fixed inset-0 bg-black/50 z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl transform transition-all">
+            <div class="flex items-center gap-3 text-amber-600 mb-3">
+                <i class="fas fa-exclamation-triangle text-2xl"></i>
+                <h3 id="confirmTitle" class="text-lg font-bold text-gray-800">নিশ্চিত করুন</h3>
+            </div>
+            <p id="confirmMessage" class="text-gray-600 text-sm mb-6">আপনি কি নিশ্চিত?</p>
+            <div class="flex justify-end gap-3">
+                <button id="confirmCancelBtn" class="px-4 py-2 rounded-xl bg-gray-100 text-gray-700 font-medium hover:bg-gray-200 transition">বাতিল</button>
+                <button id="confirmOkBtn" class="px-4 py-2 rounded-xl bg-red-600 text-white font-medium hover:bg-red-700 transition">হ্যাঁ, নিশ্চিত</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Print / PDF Preview Modal -->
+    <div id="voucherPreviewModal" class="fixed inset-0 bg-black/70 z-50 hidden flex-col items-center justify-start overflow-y-auto p-2 sm:p-6">
+        <!-- Modal Top Controls -->
+        <div class="w-full max-w-3xl bg-slate-900 text-white p-3.5 sm:p-4 rounded-t-2xl flex flex-wrap items-center justify-between gap-2 sticky top-0 z-10 shadow-lg">
+            <div class="flex items-center gap-2">
+                <i class="fas fa-file-invoice text-emerald-400 text-lg"></i>
+                <span class="font-bold text-sm sm:text-base">ভাউচার প্রিভিউ (প্রিন্ট ও PDF)</span>
+            </div>
+            <div class="flex items-center gap-2">
+                <button onclick="downloadVoucherPDF()" id="btnDownloadPdf" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-bold rounded-xl flex items-center gap-1.5 shadow transition">
+                    <i class="fas fa-file-pdf"></i> PDF ডাউনলোড
+                </button>
+                <button onclick="triggerNativePrint()" class="px-3.5 py-2 bg-blue-600 hover:bg-blue-500 text-white text-xs sm:text-sm font-bold rounded-xl flex items-center gap-1.5 shadow transition">
+                    <i class="fas fa-print"></i> প্রিন্ট
+                </button>
+                <button onclick="closeVoucherModal()" class="px-3 py-2 bg-slate-700 hover:bg-slate-600 text-white text-xs sm:text-sm font-bold rounded-xl transition">
+                    <i class="fas fa-times"></i> বন্ধ
+                </button>
+            </div>
+        </div>
+
+        <!-- A4 Printable Sheet Container -->
+        <div class="w-full max-w-3xl bg-white p-5 sm:p-10 rounded-b-2xl shadow-2xl mb-8">
+            <div id="printableVoucherArea" class="bg-white text-black">
+                <!-- Voucher Header -->
+                <div class="border-b-2 border-gray-800 pb-4 mb-5 flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+                    <div>
+                        <h1 class="text-2xl sm:text-3xl font-bold text-gray-900">কেমি কেয়ার বিডি</h1>
+                        <p class="text-sm font-semibold text-gray-700">Chemi Care BD — দৈনিক ক্যাশ ও খরচ ভাউচার</p>
+                    </div>
+                    <div class="text-left sm:text-right">
+                        <p class="text-sm font-bold text-gray-900">তারিখ: <span id="voucherDateDisplay"></span></p>
+                        <p class="text-xs text-gray-600">প্রিন্ট সময়: <span id="voucherPrintTime"></span></p>
+                    </div>
+                </div>
+
+                <!-- Table 1: Cash Inflow Sources (খাত অনুযায়ী ক্যাশ জমা) -->
+                <div class="mb-6">
+                    <h3 class="text-sm font-bold bg-gray-100 border border-gray-400 border-b-0 px-3 py-1.5 text-gray-900">
+                        ১. ক্যাশ জমার বিবরণ (খাত অনুযায়ী)
+                    </h3>
+                    <table class="w-full border-collapse border border-gray-400 text-sm">
+                        <thead>
+                            <tr class="bg-gray-50">
+                                <th class="border border-gray-400 px-3 py-1.5 text-center w-12">ক্রম</th>
+                                <th class="border border-gray-400 px-3 py-1.5 text-left">খাতের নাম (Source)</th>
+                                <th class="border border-gray-400 px-3 py-1.5 text-right w-36">টাকা (BDT)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="voucherCashBody">
+                            <!-- Injected dynamically -->
+                        </tbody>
+                        <tfoot>
+                            <tr class="bg-gray-100 font-bold">
+                                <td colspan="2" class="border border-gray-400 px-3 py-2 text-right">মোট ক্যাশ (Total Cash):</td>
+                                <td class="border border-gray-400 px-3 py-2 text-right" id="voucherTotalCash">0</td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+
+                <!-- Table 2: Daily Expenses (দৈনিক খরচের বিবরণ) -->
+                <div class="mb-6">
+                    <h3 class="text-sm font-bold bg-gray-100 border border-gray-400 border-b-0 px-3 py-1.5 text-gray-900">
+                        ২. দৈনিক খরচের বিবরণ
+                    </h3>
+                    <table class="w-full border-collapse border border-gray-400 text-sm">
+                        <thead>
+                            <tr class="bg-gray-50">
+                                <th class="border border-gray-400 px-3 py-1.5 text-center w-12">ক্রম</th>
+                                <th class="border border-gray-400 px-3 py-1.5 text-left">খরচের বিবরণ (Description)</th>
+                                <th class="border border-gray-400 px-3 py-1.5 text-right w-36">টাকা (BDT)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="voucherExpenseBody">
+                            <!-- Injected dynamically -->
+                        </tbody>
+                        <tfoot>
+                            <tr class="bg-gray-100 font-bold">
+                                <td colspan="2" class="border border-gray-400 px-3 py-2 text-right">মোট খরচ (Total Expense):</td>
+                                <td class="border border-gray-400 px-3 py-2 text-right" id="voucherTotalExpense">0</td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+
+                <!-- Final Balance Summary Box -->
+                <div class="border-2 border-gray-800 rounded-lg p-3.5 bg-gray-50 mb-12">
+                    <div class="flex justify-between items-center text-sm mb-1">
+                        <span class="font-semibold">সর্বমোট ক্যাশ (পূর্বের ক্যাশ + আজকের জমা):</span>
+                        <span class="font-bold" id="voucherSummaryCash">৳ 0</span>
+                    </div>
+                    <div class="flex justify-between items-center text-sm mb-2 pb-2 border-b border-gray-300">
+                        <span class="font-semibold">সর্বমোট দৈনিক খরচ:</span>
+                        <span class="font-bold" id="voucherSummaryExp">৳ 0</span>
+                    </div>
+                    <div class="flex justify-between items-center text-base sm:text-lg font-extrabold">
+                        <span id="voucherRemainingLabel">অবশিষ্ট ক্যাশ (হাতে জমা):</span>
+                        <span id="voucherSummaryRemaining">৳ 0</span>
+                    </div>
+                </div>
+
+                <!-- Signatures -->
+                <div class="flex justify-between items-end pt-8 px-2 text-xs sm:text-sm font-semibold text-gray-800">
+                    <div class="text-center">
+                        <div class="border-t border-gray-800 w-36 sm:w-44 pt-1.5">হিসাব প্রস্তুতকারীর স্বাক্ষর</div>
+                    </div>
+                    <div class="text-center">
+                        <div class="border-t border-gray-800 w-36 sm:w-44 pt-1.5">অনুমোদনকারীর স্বাক্ষর</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main App Container -->
+    <div class="max-w-3xl w-full mx-auto bg-white sm:my-6 sm:rounded-2xl shadow-md overflow-hidden flex-1 flex flex-col">
+        
+        <!-- Header & Branding -->
+        <header class="bg-gradient-to-r from-brand-800 to-brand-700 text-white p-5 sm:p-6">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                <div class="flex items-center gap-3">
+                    <div class="w-11 h-11 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
+                        <i class="fas fa-flask text-2xl text-brand-100"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-2xl sm:text-3xl font-bold tracking-wide">কেমি কেয়ার বিডি</h1>
+                        <p class="text-brand-100 text-xs sm:text-sm font-medium">Chemi Care BD — দৈনিক ক্যাশ ও খরচ হিসাব</p>
+                    </div>
+                </div>
+
+                <!-- Date Picker -->
+                <div class="flex flex-col sm:items-end gap-1">
+                    <label for="entryDate" class="text-xs text-brand-100">হিসাবের তারিখ:</label>
+                    <div class="flex items-center gap-1.5 bg-white/15 p-1.5 rounded-xl border border-white/25">
+                        <button onclick="changeDateBy(-1)" title="আগের দিন" class="w-8 h-8 rounded-lg hover:bg-white/20 flex items-center justify-center transition">
+                            <i class="fas fa-chevron-left text-sm"></i>
+                        </button>
+                        <input type="date" id="entryDate" class="bg-transparent text-white font-semibold text-sm sm:text-base focus:outline-none cursor-pointer [color-scheme:dark]">
+                        <button onclick="changeDateBy(1)" title="পরের দিন" class="w-8 h-8 rounded-lg hover:bg-white/20 flex items-center justify-center transition">
+                            <i class="fas fa-chevron-right text-sm"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Navigation Tabs -->
+            <div class="flex gap-2 mt-5 pt-4 border-t border-white/15 overflow-x-auto">
+                <button onclick="switchTab('daily')" id="tabDaily" class="tab-btn active px-4 py-2 rounded-xl text-sm font-semibold bg-white text-brand-800 shadow-sm flex items-center gap-2 whitespace-nowrap transition">
+                    <i class="fas fa-edit"></i> দৈনিক হিসাব
+                </button>
+                <button onclick="switchTab('monthly')" id="tabMonthly" class="tab-btn px-4 py-2 rounded-xl text-sm font-semibold bg-white/10 text-white hover:bg-white/20 flex items-center gap-2 whitespace-nowrap transition">
+                    <i class="fas fa-chart-pie"></i> মাসিক রিপোর্ট ও ইতিহাস
+                </button>
+                <button onclick="switchTab('backup')" id="tabBackup" class="tab-btn px-4 py-2 rounded-xl text-sm font-semibold bg-white/10 text-white hover:bg-white/20 flex items-center gap-2 whitespace-nowrap transition">
+                    <i class="fas fa-database"></i> ব্যাকআপ
+                </button>
+            </div>
+        </header>
+
+        <!-- TAB 1: DAILY ENTRY & LEDGER -->
+        <main id="viewDaily" class="p-4 sm:p-6 flex-1 space-y-6">
+            
+            <!-- Status Indicator Banner -->
+            <div id="saveStatusBar" class="flex flex-wrap items-center justify-between gap-2 bg-amber-50 border border-amber-200 text-amber-800 px-4 py-2.5 rounded-xl text-xs sm:text-sm">
+                <div class="flex items-center gap-2">
+                    <i id="saveStatusIcon" class="fas fa-clock text-amber-600"></i>
+                    <span id="saveStatusText">নতুন তারিখের হিসাব</span>
+                </div>
+                <button onclick="syncPreviousDayCash()" class="text-xs font-bold underline hover:text-amber-950">
+                    পূর্বের অবশিষ্ট আনুন
+                </button>
+            </div>
+
+            <!-- SECTION 1: MULTI-SOURCE CASH INFLOW (বিভিন্ন খাত থেকে ক্যাশ জমা) -->
+            <section class="bg-emerald-50/60 border border-emerald-200 rounded-2xl p-4 sm:p-5 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h2 class="text-base sm:text-lg font-bold text-emerald-950 flex items-center gap-2">
+                        <i class="fas fa-hand-holding-usd text-brand-600"></i> ১. ক্যাশ জমার হিসাব (খাত অনুযায়ী)
+                    </h2>
+                    <div class="bg-brand-700 text-white px-3.5 py-1.5 rounded-xl text-sm font-bold shadow-sm">
+                        মোট ক্যাশ: <span id="topTotalCash">৳ 0</span>
+                    </div>
+                </div>
+
+                <!-- Previous Day Carry-Forward Cash -->
+                <div class="bg-white p-3.5 rounded-xl border border-emerald-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                        <label for="prevCash" class="block text-sm font-bold text-slate-700">পূর্বের ক্যাশ (আগের দিনের অবশিষ্ট)</label>
+                        <p class="text-xs text-slate-500">ঘাটতি বা মাইনাস থাকলে মাইনাস (-) চিহ্নসহ লিখুন</p>
+                    </div>
+                    <div class="flex items-center bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 w-full sm:w-48">
+                        <span class="text-slate-500 font-bold mr-2">৳</span>
+                        <input type="number" step="any" id="prevCash" placeholder="0" 
+                            class="w-full bg-transparent text-lg font-bold text-slate-800 focus:outline-none text-right"
+                            oninput="handlePrevCashInput()">
+                    </div>
+                </div>
+
+                <!-- Add Cash Source Form -->
+                <div class="bg-white p-3.5 sm:p-4 rounded-xl border border-emerald-200 shadow-sm space-y-3">
+                    <div class="flex items-center justify-between">
+                        <span id="cashFormHeading" class="text-xs sm:text-sm font-bold text-brand-800">
+                            <i class="fas fa-plus-circle"></i> নতুন খাত থেকে ক্যাশ যোগ করুন
+                        </span>
+                    </div>
+
+                    <!-- Quick Source Chips for Mobile Convenience -->
+                    <div class="flex flex-wrap gap-1.5">
+                        <button type="button" onclick="quickFillCashSource('নগদ বিক্রি (Cash Sale)')" class="text-xs bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 px-2.5 py-1 rounded-lg font-medium transition">+ নগদ বিক্রি</button>
+                        <button type="button" onclick="quickFillCashSource('বাকি আদায় (Due Collection)')" class="text-xs bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 px-2.5 py-1 rounded-lg font-medium transition">+ বাকি আদায়</button>
+                        <button type="button" onclick="quickFillCashSource('অফিস / ব্যাংক ক্যাশ')" class="text-xs bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 px-2.5 py-1 rounded-lg font-medium transition">+ অফিস / ব্যাংক</button>
+                        <button type="button" onclick="quickFillCashSource('মালিক / লোন জমা')" class="text-xs bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 px-2.5 py-1 rounded-lg font-medium transition">+ মালিক জমা</button>
+                    </div>
+
+                    <form id="cashSourceForm" onsubmit="saveCashSourceItem(event)" class="flex flex-col sm:flex-row gap-2.5">
+                        <input type="hidden" id="editCashIndex" value="-1">
+                        <div class="flex-1">
+                            <input type="text" id="cashSourceName" list="cashSourceSuggestions" required 
+                                placeholder="খাতের নাম লিখুন (যেমন: খাইরুল ভাই, বিক্রি, পার্টি নাম...)" 
+                                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-100 text-sm sm:text-base">
+                            <datalist id="cashSourceSuggestions">
+                                <option value="নগদ বিক্রি (Cash Sale)">
+                                <option value="বাকি আদায় (Due Collection)">
+                                <option value="খাইরুল ভাই">
+  
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>কেমি কেয়ার বিডি - দৈনিক খরচ ও ক্যাশ হিসাব</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Hind Siliguri & Noto Sans Bengali for crisp Bengali typography & PDF rendering -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Noto+Sans+Bengali:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Font Awesome for crisp icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- html2pdf.js for direct mobile-friendly PDF generation -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Noto Sans Bengali"', '"Hind Siliguri"', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#ecfdf5',
+                            100: '#d1fae5',
+                            600: '#059669',
+                            700: '#047857',
+                            800: '#065f46',
+                            900: '#064e3b',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            font-family: 'Noto Sans Bengali', 'Hind Siliguri', sans-serif;
+            background-color: #f3f4f6;
+            color: #1f2937;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 3px;
+        }
+
+        /* Print Media Styles for Desktop/Native Printing */
+        @media print {
+            body * {
+                visibility: hidden;
+            }
+            #printableVoucherArea, #printableVoucherArea * {
+                visibility: visible;
+            }
+            #printableVoucherArea {
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 100% !important;
+                margin: 0 !important;
+                padding: 10mm !important;
+                background: #ffffff !important;
+                color: #000000 !important;
+                box-shadow: none !important;
+            }
+            @page {
+                size: A4 portrait;
+                margin: 10mm;
+            }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Toast Notification Banner -->
+    <div id="toast" class="no-print fixed top-4 left-1/2 transform -translate-x-1/2 z-50 hidden transition-all duration-300 w-[90%] max-w-md">
+        <div id="toastContent" class="px-5 py-3 rounded-xl shadow-xl font-medium text-white flex items-center justify-center gap-2 text-sm sm:text-base">
+            <i id="toastIcon" class="fas fa-check-circle"></i>
+            <span id="toastMessage">সেভ হয়েছে!</span>
+        </div>
+    </div>
+
+    <!-- Custom Confirmation Modal -->
+    <div id="confirmModal" class="no-print fixed inset-0 bg-black/50 z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl transform transition-all">
+            <div class="flex items-center gap-3 text-amber-600 mb-3">
+                <i class="fas fa-exclamation-triangle text-2xl"></i>
+                <h3 id="confirmTitle" class="text-lg font-bold text-gray-800">নিশ্চিত করুন</h3>
+            </div>
+            <p id="confirmMessage" class="text-gray-600 text-sm mb-6">আপনি কি নিশ্চিত?</p>
+            <div class="flex justify-end gap-3">
+                <button id="confirmCancelBtn" class="px-4 py-2 rounded-xl bg-gray-100 text-gray-700 font-medium hover:bg-gray-200 transition">বাতিল</button>
+                <button id="confirmOkBtn" class="px-4 py-2 rounded-xl bg-red-600 text-white font-medium hover:bg-red-700 transition">হ্যাঁ, নিশ্চিত</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Print / PDF Preview Modal -->
+    <div id="voucherPreviewModal" class="fixed inset-0 bg-black/70 z-50 hidden flex-col items-center justify-start overflow-y-auto p-2 sm:p-6">
+        <!-- Modal Top Controls -->
+        <div class="w-full max-w-3xl bg-slate-900 text-white p-3.5 sm:p-4 rounded-t-2xl flex flex-wrap items-center justify-between gap-2 sticky top-0 z-10 shadow-lg">
+            <div class="flex items-center gap-2">
+                <i class="fas fa-file-invoice text-emerald-400 text-lg"></i>
+                <span class="font-bold text-sm sm:text-base">ভাউচার প্রিভিউ (প্রিন্ট ও PDF)</span>
+            </div>
+            <div class="flex items-center gap-2">
+                <button onclick="downloadVoucherPDF()" id="btnDownloadPdf" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-bold rounded-xl flex items-center gap-1.5 shadow transition">
+                    <i class="fas fa-file-pdf"></i> PDF ডাউনলোড
+                </button>
+                <button onclick="triggerNativePrint()" class="px-3.5 py-2 bg-blue-600 hover:bg-blue-500 text-white text-xs sm:text-sm font-bold rounded-xl flex items-center gap-1.5 shadow transition">
+                    <i class="fas fa-print"></i> প্রিন্ট
+                </button>
+                <button onclick="closeVoucherModal()" class="px-3 py-2 bg-slate-700 hover:bg-slate-600 text-white text-xs sm:text-sm font-bold rounded-xl transition">
+                    <i class="fas fa-times"></i> বন্ধ
+                </button>
+            </div>
+        </div>
+
+        <!-- A4 Printable Sheet Container -->
+        <div class="w-full max-w-3xl bg-white p-5 sm:p-10 rounded-b-2xl shadow-2xl mb-8">
+            <div id="printableVoucherArea" class="bg-white text-black">
+                <!-- Voucher Header -->
+                <div class="border-b-2 border-gray-800 pb-4 mb-5 flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+                    <div>
+                        <h1 class="text-2xl sm:text-3xl font-bold text-gray-900">কেমি কেয়ার বিডি</h1>
+                        <p class="text-sm font-semibold text-gray-700">Chemi Care BD — দৈনিক ক্যাশ ও খরচ ভাউচার</p>
+                    </div>
+                    <div class="text-left sm:text-right">
+                        <p class="text-sm font-bold text-gray-900">তারিখ: <span id="voucherDateDisplay"></span></p>
+                        <p class="text-xs text-gray-600">প্রিন্ট সময়: <span id="voucherPrintTime"></span></p>
+                    </div>
+                </div>
+
+                <!-- Table 1: Cash Inflow Sources (খাত অনুযায়ী ক্যাশ জমা) -->
+                <div class="mb-6">
+                    <h3 class="text-sm font-bold bg-gray-100 border border-gray-400 border-b-0 px-3 py-1.5 text-gray-900">
+                        ১. ক্যাশ জমার বিবরণ (খাত অনুযায়ী)
+                    </h3>
+                    <table class="w-full border-collapse border border-gray-400 text-sm">
+                        <thead>
+                            <tr class="bg-gray-50">
+                                <th class="border border-gray-400 px-3 py-1.5 text-center w-12">ক্রম</th>
+                                <th class="border border-gray-400 px-3 py-1.5 text-left">খাতের নাম (Source)</th>
+                                <th class="border border-gray-400 px-3 py-1.5 text-right w-36">টাকা (BDT)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="voucherCashBody">
+                            <!-- Injected dynamically -->
+                        </tbody>
+                        <tfoot>
+                            <tr class="bg-gray-100 font-bold">
+                                <td colspan="2" class="border border-gray-400 px-3 py-2 text-right">মোট ক্যাশ (Total Cash):</td>
+                                <td class="border border-gray-400 px-3 py-2 text-right" id="voucherTotalCash">0</td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+
+                <!-- Table 2: Daily Expenses (দৈনিক খরচের বিবরণ) -->
+                <div class="mb-6">
+                    <h3 class="text-sm font-bold bg-gray-100 border border-gray-400 border-b-0 px-3 py-1.5 text-gray-900">
+                        ২. দৈনিক খরচের বিবরণ
+                    </h3>
+                    <table class="w-full border-collapse border border-gray-400 text-sm">
+                        <thead>
+                            <tr class="bg-gray-50">
+                                <th class="border border-gray-400 px-3 py-1.5 text-center w-12">ক্রম</th>
+                                <th class="border border-gray-400 px-3 py-1.5 text-left">খরচের বিবরণ (Description)</th>
+                                <th class="border border-gray-400 px-3 py-1.5 text-right w-36">টাকা (BDT)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="voucherExpenseBody">
+                            <!-- Injected dynamically -->
+                        </tbody>
+                        <tfoot>
+                            <tr class="bg-gray-100 font-bold">
+                                <td colspan="2" class="border border-gray-400 px-3 py-2 text-right">মোট খরচ (Total Expense):</td>
+                                <td class="border border-gray-400 px-3 py-2 text-right" id="voucherTotalExpense">0</td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+
+                <!-- Final Balance Summary Box -->
+                <div class="border-2 border-gray-800 rounded-lg p-3.5 bg-gray-50 mb-12">
+                    <div class="flex justify-between items-center text-sm mb-1">
+                        <span class="font-semibold">সর্বমোট ক্যাশ (পূর্বের ক্যাশ + আজকের জমা):</span>
+                        <span class="font-bold" id="voucherSummaryCash">৳ 0</span>
+                    </div>
+                    <div class="flex justify-between items-center text-sm mb-2 pb-2 border-b border-gray-300">
+                        <span class="font-semibold">সর্বমোট দৈনিক খরচ:</span>
+                        <span class="font-bold" id="voucherSummaryExp">৳ 0</span>
+                    </div>
+                    <div class="flex justify-between items-center text-base sm:text-lg font-extrabold">
+                        <span id="voucherRemainingLabel">অবশিষ্ট ক্যাশ (হাতে জমা):</span>
+                        <span id="voucherSummaryRemaining">৳ 0</span>
+                    </div>
+                </div>
+
+                <!-- Signatures -->
+                <div class="flex justify-between items-end pt-8 px-2 text-xs sm:text-sm font-semibold text-gray-800">
+                    <div class="text-center">
+                        <div class="border-t border-gray-800 w-36 sm:w-44 pt-1.5">হিসাব প্রস্তুতকারীর স্বাক্ষর</div>
+                    </div>
+                    <div class="text-center">
+                        <div class="border-t border-gray-800 w-36 sm:w-44 pt-1.5">অনুমোদনকারীর স্বাক্ষর</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main App Container -->
+    <div class="max-w-3xl w-full mx-auto bg-white sm:my-6 sm:rounded-2xl shadow-md overflow-hidden flex-1 flex flex-col">
+        
+        <!-- Header & Branding -->
+        <header class="bg-gradient-to-r from-brand-800 to-brand-700 text-white p-5 sm:p-6">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                <div class="flex items-center gap-3">
+                    <div class="w-11 h-11 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
+                        <i class="fas fa-flask text-2xl text-brand-100"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-2xl sm:text-3xl font-bold tracking-wide">কেমি কেয়ার বিডি</h1>
+                        <p class="text-brand-100 text-xs sm:text-sm font-medium">Chemi Care BD — দৈনিক ক্যাশ ও খরচ হিসাব</p>
+                    </div>
+                </div>
+
+                <!-- Date Picker -->
+                <div class="flex flex-col sm:items-end gap-1">
+                    <label for="entryDate" class="text-xs text-brand-100">হিসাবের তারিখ:</label>
+                    <div class="flex items-center gap-1.5 bg-white/15 p-1.5 rounded-xl border border-white/25">
+                        <button onclick="changeDateBy(-1)" title="আগের দিন" class="w-8 h-8 rounded-lg hover:bg-white/20 flex items-center justify-center transition">
+                            <i class="fas fa-chevron-left text-sm"></i>
+                        </button>
+                        <input type="date" id="entryDate" class="bg-transparent text-white font-semibold text-sm sm:text-base focus:outline-none cursor-pointer [color-scheme:dark]">
+                        <button onclick="changeDateBy(1)" title="পরের দিন" class="w-8 h-8 rounded-lg hover:bg-white/20 flex items-center justify-center transition">
+                            <i class="fas fa-chevron-right text-sm"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Navigation Tabs -->
+            <div class="flex gap-2 mt-5 pt-4 border-t border-white/15 overflow-x-auto">
+                <button onclick="switchTab('daily')" id="tabDaily" class="tab-btn active px-4 py-2 rounded-xl text-sm font-semibold bg-white text-brand-800 shadow-sm flex items-center gap-2 whitespace-nowrap transition">
+                    <i class="fas fa-edit"></i> দৈনিক হিসাব
+                </button>
+                <button onclick="switchTab('monthly')" id="tabMonthly" class="tab-btn px-4 py-2 rounded-xl text-sm font-semibold bg-white/10 text-white hover:bg-white/20 flex items-center gap-2 whitespace-nowrap transition">
+                    <i class="fas fa-chart-pie"></i> মাসিক রিপোর্ট ও ইতিহাস
+                </button>
+                <button onclick="switchTab('backup')" id="tabBackup" class="tab-btn px-4 py-2 rounded-xl text-sm font-semibold bg-white/10 text-white hover:bg-white/20 flex items-center gap-2 whitespace-nowrap transition">
+                    <i class="fas fa-database"></i> ব্যাকআপ
+                </button>
+            </div>
+        </header>
+
+        <!-- TAB 1: DAILY ENTRY & LEDGER -->
+        <main id="viewDaily" class="p-4 sm:p-6 flex-1 space-y-6">
+            
+            <!-- Status Indicator Banner -->
+            <div id="saveStatusBar" class="flex flex-wrap items-center justify-between gap-2 bg-amber-50 border border-amber-200 text-amber-800 px-4 py-2.5 rounded-xl text-xs sm:text-sm">
+                <div class="flex items-center gap-2">
+                    <i id="saveStatusIcon" class="fas fa-clock text-amber-600"></i>
+                    <span id="saveStatusText">নতুন তারিখের হিসাব</span>
+                </div>
+                <button onclick="syncPreviousDayCash()" class="text-xs font-bold underline hover:text-amber-950">
+                    পূর্বের অবশিষ্ট আনুন
+                </button>
+            </div>
+
+            <!-- SECTION 1: MULTI-SOURCE CASH INFLOW (বিভিন্ন খাত থেকে ক্যাশ জমা) -->
+            <section class="bg-emerald-50/60 border border-emerald-200 rounded-2xl p-4 sm:p-5 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h2 class="text-base sm:text-lg font-bold text-emerald-950 flex items-center gap-2">
+                        <i class="fas fa-hand-holding-usd text-brand-600"></i> ১. ক্যাশ জমার হিসাব (খাত অনুযায়ী)
+                    </h2>
+                    <div class="bg-brand-700 text-white px-3.5 py-1.5 rounded-xl text-sm font-bold shadow-sm">
+                        মোট ক্যাশ: <span id="topTotalCash">৳ 0</span>
+                    </div>
+                </div>
+
+                <!-- Previous Day Carry-Forward Cash -->
+                <div class="bg-white p-3.5 rounded-xl border border-emerald-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                        <label for="prevCash" class="block text-sm font-bold text-slate-700">পূর্বের ক্যাশ (আগের দিনের অবশিষ্ট)</label>
+                        <p class="text-xs text-slate-500">ঘাটতি বা মাইনাস থাকলে মাইনাস (-) চিহ্নসহ লিখুন</p>
+                    </div>
+                    <div class="flex items-center bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 w-full sm:w-48">
+                        <span class="text-slate-500 font-bold mr-2">৳</span>
+                        <input type="number" step="any" id="prevCash" placeholder="0" 
+                            class="w-full bg-transparent text-lg font-bold text-slate-800 focus:outline-none text-right"
+                            oninput="handlePrevCashInput()">
+                    </div>
+                </div>
+
+                <!-- Add Cash Source Form -->
+                <div class="bg-white p-3.5 sm:p-4 rounded-xl border border-emerald-200 shadow-sm space-y-3">
+                    <div class="flex items-center justify-between">
+                        <span id="cashFormHeading" class="text-xs sm:text-sm font-bold text-brand-800">
+                            <i class="fas fa-plus-circle"></i> নতুন খাত থেকে ক্যাশ যোগ করুন
+                        </span>
+                    </div>
+
+                    <!-- Quick Source Chips for Mobile Convenience -->
+                    <div class="flex flex-wrap gap-1.5">
+                        <button type="button" onclick="quickFillCashSource('নগদ বিক্রি (Cash Sale)')" class="text-xs bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 px-2.5 py-1 rounded-lg font-medium transition">+ নগদ বিক্রি</button>
+                        <button type="button" onclick="quickFillCashSource('বাকি আদায় (Due Collection)')" class="text-xs bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 px-2.5 py-1 rounded-lg font-medium transition">+ বাকি আদায়</button>
+                        <button type="button" onclick="quickFillCashSource('অফিস / ব্যাংক ক্যাশ')" class="text-xs bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 px-2.5 py-1 rounded-lg font-medium transition">+ অফিস / ব্যাংক</button>
+                        <button type="button" onclick="quickFillCashSource('মালিক / লোন জমা')" class="text-xs bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 px-2.5 py-1 rounded-lg font-medium transition">+ মালিক জমা</button>
+                    </div>
+
+                    <form id="cashSourceForm" onsubmit="saveCashSourceItem(event)" class="flex flex-col sm:flex-row gap-2.5">
+                        <input type="hidden" id="editCashIndex" value="-1">
+                        <div class="flex-1">
+                            <input type="text" id="cashSourceName" list="cashSourceSuggestions" required 
+                                placeholder="খাতের নাম লিখুন (যেমন: খাইরুল ভাই, বিক্রি, পার্টি নাম...)" 
+                                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-100 text-sm sm:text-base">
+                            <datalist id="cashSourceSuggestions">
+                                <option value="নগদ বিক্রি (Cash Sale)">
+                                <option value="বাকি আদায় (Due Collection)">
+                                <option value="খাইরুল ভাই">
